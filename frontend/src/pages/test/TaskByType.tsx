@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   ChooseOptionTask,
   type ChooseOptionItem,
@@ -61,11 +62,13 @@ export const TaskByType = ({
   answerValue,
   disabled = false,
   onAnswerValueChange,
+  renderText,
 }: {
   task: TestTask;
   answerValue?: string;
   disabled?: boolean;
   onAnswerValueChange?: (taskId: string, value: string) => void;
+  renderText?: (text: string) => ReactNode;
 }) => {
   const taskId = String(task.id);
 
@@ -83,6 +86,7 @@ export const TaskByType = ({
             selectedOptionId ? { [taskId]: selectedOptionId } : undefined
           }
           disabled={disabled}
+          renderText={renderText}
           onAnswersChange={(answers) => {
             const optionId = answers[taskId] ?? "";
             const label =
@@ -101,6 +105,7 @@ export const TaskByType = ({
             answerValue !== undefined ? { [taskId]: answerValue } : undefined
           }
           disabled={disabled}
+          renderText={renderText}
           onAnswersChange={(answers) => {
             const text = answers[taskId] ?? "";
             onAnswerValueChange?.(taskId, text);
@@ -120,6 +125,7 @@ export const TaskByType = ({
                 : undefined
           }
           disabled={disabled}
+          renderText={renderText}
           onAnswersChange={(answers) => {
             if (!Object.hasOwn(answers, taskId)) {
               onAnswerValueChange?.(taskId, "");

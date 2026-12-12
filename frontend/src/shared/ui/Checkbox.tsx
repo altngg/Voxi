@@ -1,9 +1,10 @@
+import type { ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { Check } from "lucide-react";
 
 type CheckboxProps = {
   name: string;
-  label: string;
+  label: ReactNode;
   checked?: boolean;
   disabled?: boolean;
   onChange?: (checked: boolean) => void;

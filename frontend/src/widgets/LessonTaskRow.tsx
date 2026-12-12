@@ -1,3 +1,4 @@
+import { WordLookupText } from "../features/word-lookup";
 import { cn } from "../shared/lib/cn";
 import { TaskByType } from "../pages/test/TaskByType";
 import type { TestTask } from "../pages/test/api/test-queries";
@@ -10,6 +11,8 @@ type LessonTaskRowProps = {
   disabled?: boolean;
   onAnswerValueChange?: (taskId: string, value: string) => void;
 };
+
+const renderLookupText = (text: string) => <WordLookupText text={text} />;
 
 export const LessonTaskRow = ({
   task,
@@ -37,13 +40,14 @@ export const LessonTaskRow = ({
       ) : null}
       {isIncorrect && explanation ? (
         <div className="mb-4 rounded-2xl border-2 border-(--soft-border) px-4 py-3 text-base text-(--text-primary)">
-          {explanation}
+          <WordLookupText text={explanation} />
         </div>
       ) : null}
       <TaskByType
         task={task}
         answerValue={answerValue}
         disabled={disabled}
+        renderText={renderLookupText}
         onAnswerValueChange={onAnswerValueChange}
       />
     </li>

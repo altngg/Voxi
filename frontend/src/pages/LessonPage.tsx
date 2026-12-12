@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
+import { WordLookupScope } from "../features/word-lookup";
 import type { LessonResultsResponse } from "../shared/api/lesson-result";
 import {
   ATTEMPT_INTERRUPTED_MESSAGE,
@@ -304,19 +305,21 @@ export const LessonPage = () => {
             </p>
           ) : null}
           {(!isPending && !error) || restored ? (
-            <ol className="space-y-3 text-lg">
-              {tasks.map((task) => (
-                <LessonTaskRow
-                  key={task.id}
-                  task={task}
-                  answerValue={answersByTaskId[String(task.id)]}
-                  explanation={explanationByTaskId[task.id]}
-                  isIncorrect={incorrectTaskIds.has(task.id)}
-                  disabled={answersLocked}
-                  onAnswerValueChange={handleAnswerValueChange}
-                />
-              ))}
-            </ol>
+            <WordLookupScope languageId={LESSON_LANGUAGE_ID}>
+              <ol className="space-y-3 text-lg">
+                {tasks.map((task) => (
+                  <LessonTaskRow
+                    key={task.id}
+                    task={task}
+                    answerValue={answersByTaskId[String(task.id)]}
+                    explanation={explanationByTaskId[task.id]}
+                    isIncorrect={incorrectTaskIds.has(task.id)}
+                    disabled={answersLocked}
+                    onAnswerValueChange={handleAnswerValueChange}
+                  />
+                ))}
+              </ol>
+            </WordLookupScope>
           ) : null}
         </section>
         <div className="mt-4 mb-2 flex flex-col items-end gap-2">

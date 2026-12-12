@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { WordLookupScope } from "../features/word-lookup";
 import type { LessonResultsResponse } from "../shared/api/lesson-result";
 import {
   ATTEMPT_INTERRUPTED_MESSAGE,
@@ -332,19 +333,21 @@ const LessonResultsContent = ({ data }: LessonResultsContentProps) => {
             <p className="mb-3 text-base text-(--text-secondary)">
               Пройдите ещё несколько заданий, чтобы закрепить материал.
             </p>
-            <ol className="space-y-3 text-lg">
-              {newTasks.map((task) => (
-                <LessonTaskRow
-                  key={task.id}
-                  task={task}
-                  answerValue={answersByTaskId[String(task.id)]}
-                  explanation={explanationByTaskId[task.id]}
-                  isIncorrect={incorrectTaskIds.has(task.id)}
-                  disabled={answersLocked}
-                  onAnswerValueChange={handleAnswerValueChange}
-                />
-              ))}
-            </ol>
+            <WordLookupScope languageId={languageId}>
+              <ol className="space-y-3 text-lg">
+                {newTasks.map((task) => (
+                  <LessonTaskRow
+                    key={task.id}
+                    task={task}
+                    answerValue={answersByTaskId[String(task.id)]}
+                    explanation={explanationByTaskId[task.id]}
+                    isIncorrect={incorrectTaskIds.has(task.id)}
+                    disabled={answersLocked}
+                    onAnswerValueChange={handleAnswerValueChange}
+                  />
+                ))}
+              </ol>
+            </WordLookupScope>
             <div className="mt-4 mb-2 flex flex-col items-end gap-2">
               {storageError ? (
                 <p className="max-w-full text-right text-sm text-(--danger)">

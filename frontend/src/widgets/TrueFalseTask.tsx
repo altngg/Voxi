@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useInitialAnswers } from "../shared/lib/use-initial-answers";
 import { Button } from "../shared/ui/Button";
 
@@ -12,6 +13,7 @@ type TrueFalseTaskProps = {
   initialAnswers?: Record<string, boolean>;
   disabled?: boolean;
   onAnswersChange?: (answers: Record<string, boolean>) => void;
+  renderText?: (text: string) => ReactNode;
 };
 
 const ANSWER_BUTTON_CLASS =
@@ -23,6 +25,7 @@ export const TrueFalseTask = ({
   initialAnswers,
   disabled = false,
   onAnswersChange,
+  renderText,
 }: TrueFalseTaskProps) => {
   const [answers, commitAnswers] = useInitialAnswers(
     initialAnswers,
@@ -49,23 +52,29 @@ export const TrueFalseTask = ({
             key={item.id}
             className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between"
           >
-            <p className="md:pr-4">{item.statement}</p>
+            <p className="md:pr-4">
+              {renderText ? renderText(item.statement) : item.statement}
+            </p>
 
             <div className="flex shrink-0 items-center gap-2 pl-7 md:pl-0">
               <Button
-                buttonName="True"
+                buttonName={renderText ? undefined : "True"}
                 variant={answers[item.id] === true ? "primary" : "ghost"}
                 disabled={disabled}
                 onClick={() => handleAnswerChange(item.id, true)}
                 className={ANSWER_BUTTON_CLASS}
-              />
+              >
+                {renderText?.("True")}
+              </Button>
               <Button
-                buttonName="False"
+                buttonName={renderText ? undefined : "False"}
                 variant={answers[item.id] === false ? "primary" : "ghost"}
                 disabled={disabled}
                 onClick={() => handleAnswerChange(item.id, false)}
                 className={ANSWER_BUTTON_CLASS}
-              />
+              >
+                {renderText?.("False")}
+              </Button>
             </div>
           </li>
         ))}

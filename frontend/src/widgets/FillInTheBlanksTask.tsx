@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useInitialAnswers } from "../shared/lib/use-initial-answers";
 import { Input } from "../shared/ui/Input";
 
@@ -14,6 +15,7 @@ type FillInTheBlanksTaskProps = {
   initialAnswers?: Record<string, string>;
   disabled?: boolean;
   onAnswersChange?: (answers: Record<string, string>) => void;
+  renderText?: (text: string) => ReactNode;
 };
 
 export const FillInTheBlanksTask = ({
@@ -22,6 +24,7 @@ export const FillInTheBlanksTask = ({
   initialAnswers,
   disabled = false,
   onAnswersChange,
+  renderText = (text) => text,
 }: FillInTheBlanksTaskProps) => {
   const [answers, commitAnswers] = useInitialAnswers(
     initialAnswers,
@@ -45,7 +48,7 @@ export const FillInTheBlanksTask = ({
       <ol className="space-y-2 text-lg font-medium text-(--text-primary)">
         {items.map((item, index) => (
           <li key={item.id} className="flex flex-wrap items-center gap-3">
-            <span>{item.before}</span>
+            <span>{renderText(item.before)}</span>
             <Input
               title=""
               inputType="text"
@@ -58,7 +61,7 @@ export const FillInTheBlanksTask = ({
               labelClassName="inline-block"
               inputClassName="w-40"
             />
-            <span>{item.after}</span>
+            <span>{renderText(item.after)}</span>
           </li>
         ))}
       </ol>

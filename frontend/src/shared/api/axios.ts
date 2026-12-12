@@ -95,9 +95,13 @@ const getRequestErrorMessage = (err: unknown) => {
 };
 
 
-export async function request<T>(path: string, payload: unknown): Promise<T> {
+export async function request<T>(
+  path: string,
+  payload: unknown,
+  config?: Pick<AxiosRequestConfig, "signal">,
+): Promise<T> {
   try {
-    const { data } = await api.post<T>(path, payload);
+    const { data } = await api.post<T>(path, payload, config);
     return data;
   } catch (err: unknown) {
     throw new Error(getRequestErrorMessage(err));

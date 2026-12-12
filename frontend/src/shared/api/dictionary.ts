@@ -1,27 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { request, requestDelete, requestGet, requestPut } from "./axios";
 
-import { request, requestDelete, requestGet, requestPut } from "../../../shared/api/axios";
-
-export const DICTIONARY_LANGUAGES = [
-  { id: 1, name: "Английский" },
-] as const;
-
-export const DICTIONARY_LANGUAGE_ID = DICTIONARY_LANGUAGES[0].id;
-export const DICTIONARY_LANGUAGE_NAME = DICTIONARY_LANGUAGES[0].name;
-
-export const dictionaryLanguageName = (languageId: number) =>
-  DICTIONARY_LANGUAGES.find((language) => language.id === languageId)?.name ??
-  `Язык #${languageId}`;
-
-export type DictionaryEntry = {
-  id: number;
-  userId: number;
-  word: string;
-  translation: string;
-  definition: string;
-  languageId: number;
-  createdAt: string;
-};
+export const DICTIONARY_LANGUAGE_ID = 1;
 
 export type DictionaryEntryPayload = {
   word: string;
@@ -30,7 +10,25 @@ export type DictionaryEntryPayload = {
   languageId: number;
 };
 
-export const dictionaryQueryKey = ["dictionary", "entries"] as const;
+export type DictionaryEntry = DictionaryEntryPayload & {
+  id: number;
+  userId: number;
+  createdAt: string;
+};
+
+type DictionaryLookup = {
+  word: string;
+  lemma: string;
+  translations: string[];
+  translation: string | null;
+  definition: string | null;
+  languageId: number;
+};
+
+export const lookupDictionaryWord = (word: string, signal: AbortSignal) =>
+  request<DictionaryLookup>("/dictionary/lookup", { word }, { signal });
+
+const dictionaryQueryKey = ["dictionary", "entries"] as const;
 
 const fetchDictionaryEntries = () =>
   requestGet<DictionaryEntry[]>("/dictionary");
@@ -58,7 +56,7 @@ export const useDictionaryEntriesQuery = () =>
 const useInvalidateDictionary = () => {
   const queryClient = useQueryClient();
   return () => {
-    queryClient.invalidateQueries({ queryKey: dictionaryQueryKey });
+    void queryClient.invalidateQueries({ queryKey: dictionaryQueryKey });
   };
 };
 

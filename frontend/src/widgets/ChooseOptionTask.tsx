@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useInitialAnswers } from "../shared/lib/use-initial-answers";
 import { Checkbox } from "../shared/ui/Checkbox";
 
@@ -19,6 +20,7 @@ type ChooseOptionTaskProps = {
   initialAnswers?: Record<string, string>;
   disabled?: boolean;
   onAnswersChange?: (answers: Record<string, string>) => void;
+  renderText?: (text: string) => ReactNode;
 };
 
 const getLongestOptionLength = (options: ChooseOption[]) =>
@@ -33,6 +35,7 @@ export const ChooseOptionTask = ({
   initialAnswers,
   disabled = false,
   onAnswersChange,
+  renderText = (text) => text,
 }: ChooseOptionTaskProps) => {
   const [answers, commitAnswers] = useInitialAnswers(
     initialAnswers,
@@ -61,7 +64,7 @@ export const ChooseOptionTask = ({
         {items.map((item, index) => (
           <li key={item.id}>
             <p className="mb-2 flex flex-wrap items-center gap-3">
-              <span>{item.before}</span>
+              <span>{renderText(item.before)}</span>
               <span
                 aria-label={`Выбранный ответ для вопроса ${index + 1}`}
                 className="inline-flex h-[45px] items-center rounded-[50px] border-[3px] border-(--default-border) px-4"
@@ -69,10 +72,12 @@ export const ChooseOptionTask = ({
                   width: `calc(${getLongestOptionLength(item.options)}ch + 2rem)`,
                 }}
               >
-                {item.options.find((option) => option.id === answers[item.id])
-                  ?.label ?? "\u00A0"}
+                {renderText(
+                  item.options.find((option) => option.id === answers[item.id])
+                    ?.label ?? "\u00A0",
+                )}
               </span>
-              <span>{item.after}</span>
+              <span>{renderText(item.after)}</span>
             </p>
 
             <div className="space-y-1 pl-8">
@@ -80,7 +85,7 @@ export const ChooseOptionTask = ({
                 <Checkbox
                   key={option.id}
                   name={`${item.id}-${option.id}`}
-                  label={option.label}
+                  label={renderText(option.label)}
                   checked={answers[item.id] === option.id}
                   disabled={disabled}
                   onChange={(checked) =>
