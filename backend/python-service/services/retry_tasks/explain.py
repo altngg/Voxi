@@ -64,7 +64,7 @@ def _explanation_cache_payload(task: IncorrectTaskInfo, language: str) -> dict:
         "task_type": task.task_type.value,
         "answer": task.answer,
         "options": task.options,
-        "explanation_prompt": 5,
+        "explanation_prompt": 6,
     }
 
 

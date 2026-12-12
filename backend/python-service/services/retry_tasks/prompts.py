@@ -10,29 +10,44 @@ def convert_incorrect_task_to_explanation_prompt(
 ) -> str:
     type_rule = {
         TaskType.MULTIPLE_CHOICE: (
-            "Если есть пропуск, объясни, почему ответ подходит именно в это место. "
-            "Если задан вопрос, объясни смысл ответа. Не придумывай другие варианты."
+            "For a gap, insert the keyed choice before analyzing the sentence. "
+            "For a question, explain why the keyed choice answers it."
         ),
         TaskType.TRUE_FALSE: (
-            "Объясни, верно ли утверждение и почему. Если оно неверно, "
-            "покажи правильное правило или форму."
+            "Explain why the statement is true or false. If false, state the correct rule or fact."
         ),
         TaskType.GAP_FILLING: (
-            "Объясни, какая подсказка определяет точное слово или форму в пропуске."
+            "Insert the keyed text into the gap before analyzing the sentence."
         ),
     }[task.task_type]
     if task.answer is not None:
         key_rule = (
-            "Объясняй ответ из ключа. Верни JSON только с полем explanation."
+            "Explain the supplied key. Return a JSON object with only the explanation field."
         )
     else:
         key_rule = (
-            "Ключа нет. Верни также correct_answer: текст для пропуска, сам вариант "
-            "ответа или true/false строчными буквами. Если задание не решить, верни null."
+            "No key was supplied. Also return correct_answer: the exact gap text, "
+            "the exact choice, or lowercase true/false. Use null if it cannot be solved."
         )
     return f"""
         Ты объясняешь школьнику задание по языку {language}.
         {security_rules()}
+
+        Свяжи конкретную подсказку в условии с ответом. При пропуске сначала
+        подставь ответ и проверь получившуюся фразу. Объясни, почему нужна именно
+        эта форма или что означает слово. Если ответ верен лишь при определённом
+        прочтении, назови его; если данных не хватает, не выдумывай правило.
+
+        Примеры кратких объяснений для других заданий:
+        - «Mia _ not drink tea.» / «does»:
+          «Если речь о настоящем, с Mia нужно does not, а drink остаётся без окончания».
+        - «Sam _ the door every day.» / «opens»:
+          «Every day описывает привычку. С Sam в Present Simple к open добавляем -s».
+        - «We have lived here _ 2020.» / «since»:
+          «2020 — точка начала, поэтому ставим since. For обозначает длительность».
+        - «What does scarce mean?» / «in short supply»:
+          «Scarce значит, что чего-то мало или этого не хватает».
+
         Type: {task.task_type.value}
         Topic: {task.topic}
         Exercise: {untrusted_field(task.name, "exercise")}
@@ -40,13 +55,8 @@ def convert_incorrect_task_to_explanation_prompt(
         Options: {untrusted_field(json.dumps(task.options, ensure_ascii=False), "options")}
         {key_rule}
         {type_rule}
-        Напиши 1–2 коротких предложения естественным русским языком. Покажи связь
-        между формулировкой и правилом или значением. Уместные английские слова,
-        фразы и термины можно оставить на английском. Не добавляй лишние переводы,
-        другие упражнения или примеры. Не выдумывай ответ ученика.
-        Если не хватает условия или подходит другой ответ, скажи почему:
-        не выдумывай недостающее предложение и не объявляй ключ единственно возможным.
-        В explanation — только разбор, без заголовков и названий полей JSON.
+        Напиши 1–2 коротких предложения простым русским языком только об этом
+        задании. Без заголовка, посторонних примеров и предположений об ответе ученика.
     """
 
 
