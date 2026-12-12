@@ -21,6 +21,8 @@ services:
       context: ./backend/java-service/java-service
       dockerfile: Dockerfile.dev
     image: voxi-backend-dev
+    ports:
+      - "8080:8080"
     volumes:
       - ./backend/java-service/java-service:/app
       - gradle_cache:/root/.gradle
