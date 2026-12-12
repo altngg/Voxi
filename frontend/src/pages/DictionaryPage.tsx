@@ -13,6 +13,7 @@ import { cn } from "../shared/lib/cn";
 import { Button } from "../shared/ui/Button";
 import { Combobox } from "../shared/ui/Combobox";
 import { Input } from "../shared/ui/Input";
+import { Textarea } from "../shared/ui/Textarea";
 import {
   DICTIONARY_LANGUAGE_ID,
   DICTIONARY_LANGUAGE_NAME,
@@ -176,19 +177,16 @@ const DictionaryFormDialog = ({
             disabled={isSaving}
           />
         </div>
-        <label className="block">
-          <span className="mb-[6px] block text-base">Определение</span>
-          <textarea
-            name="definition"
-            value={form.definition}
-            onChange={(event) => onChange({ definition: event.target.value })}
-            placeholder="A round fruit that grows on a tree"
-            required
-            disabled={isSaving}
-            rows={3}
-            className="ui-input h-auto min-h-28 resize-y py-3"
-          />
-        </label>
+        <Textarea
+          label="Определение"
+          name="definition"
+          value={form.definition}
+          onChange={(event) => onChange({ definition: event.target.value })}
+          placeholder="A round fruit that grows on a tree"
+          required
+          disabled={isSaving}
+          rows={3}
+        />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="ui-pill text-base font-medium">
             {DICTIONARY_LANGUAGE_NAME}

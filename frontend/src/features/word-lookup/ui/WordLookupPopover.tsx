@@ -8,6 +8,7 @@ import {
 } from "../../../shared/api/dictionary";
 import { Button } from "../../../shared/ui/Button";
 import { Input } from "../../../shared/ui/Input";
+import { Textarea } from "../../../shared/ui/Textarea";
 import type { SelectedWord } from "../lib/selected-word";
 
 type Props = {
@@ -19,6 +20,7 @@ type Props = {
 export const WordLookupPopover = ({ selection, popoverRef, onClose }: Props) => {
   const { word, range } = selection;
   const titleId = useId();
+  const [editing, setEditing] = useState(false);
   const [customTranslation, setCustomTranslation] = useState("");
   const [customDefinition, setCustomDefinition] = useState("");
   const lookup = useQuery({
@@ -32,8 +34,10 @@ export const WordLookupPopover = ({ selection, popoverRef, onClose }: Props) => 
   const translation = entry?.translation?.trim() || entry?.translations[0]?.trim();
   const definition = entry?.definition?.trim();
   const translations = entry?.translations.filter((item) => item.trim() !== translation) ?? [];
-  const savedTranslation = translation || customTranslation.trim();
-  const savedDefinition = definition || customDefinition.trim();
+  const savedTranslation =
+    (editing || !translation ? customTranslation.trim() : "") || translation;
+  const savedDefinition =
+    (editing || !definition ? customDefinition.trim() : "") || definition;
 
   useLayoutEffect(() => {
     const popover = popoverRef.current;
@@ -134,7 +138,7 @@ export const WordLookupPopover = ({ selection, popoverRef, onClose }: Props) => 
       ) : null}
       {entry ? (
         <form className="space-y-3 wrap-anywhere" onSubmit={handleSave}>
-          {translation ? (
+          {!editing && translation ? (
             <div>
               <p className="font-semibold">Перевод</p>
               <p>{translation}</p>
@@ -148,29 +152,29 @@ export const WordLookupPopover = ({ selection, popoverRef, onClose }: Props) => 
             <Input
               inputType="text"
               inputName="translation"
-              title="Перевод не найден"
-              placeholder="Введите свой перевод"
+              title={translation ? "Перевод" : "Перевод не найден"}
+              placeholder={translation || "Введите свой перевод"}
               value={customTranslation}
               onChange={setCustomTranslation}
               disabled={save.isPending || save.isSuccess}
-              required
+              required={!translation}
             />
           )}
-          {definition ? (
+          {!editing && definition ? (
             <div>
               <p className="font-semibold">Объяснение</p>
               <p lang="en">{definition}</p>
             </div>
           ) : (
-            <Input
-              inputType="text"
-              inputName="definition"
-              title="Объяснение не найдено"
-              placeholder="Введите своё объяснение"
+            <Textarea
+              name="definition"
+              label={definition ? "Объяснение" : "Объяснение не найдено"}
+              placeholder={definition || "Введите своё объяснение"}
               value={customDefinition}
-              onChange={setCustomDefinition}
+              onChange={(event) => setCustomDefinition(event.target.value)}
               disabled={save.isPending || save.isSuccess}
-              required
+              required={!definition}
+              rows={4}
             />
           )}
           {save.isError ? (
@@ -189,6 +193,15 @@ export const WordLookupPopover = ({ selection, popoverRef, onClose }: Props) => 
               className="w-full justify-center gap-0"
             />
           )}
+          {(translation || definition) && !save.isSuccess ? (
+            <Button
+              variant="ghost"
+              buttonName={editing ? "Вернуть данные словаря" : "Указать свои варианты"}
+              className="w-full justify-center gap-0"
+              disabled={save.isPending}
+              onClick={() => setEditing((current) => !current)}
+            />
+          ) : null}
         </form>
       ) : null}
     </div>,
