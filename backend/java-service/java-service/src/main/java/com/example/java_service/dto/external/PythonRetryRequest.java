@@ -30,6 +30,8 @@ public class PythonRetryRequest {
         private Long id;
         private String name;
         private String topic;
+        private String answer;
+        private List<String> options;
 
         @JsonProperty("task_type")
         private String taskType;

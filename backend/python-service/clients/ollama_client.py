@@ -15,6 +15,7 @@ class OllamaClient:
         model: Optional[str] = settings.ollama_model,
         format: Optional[Union[str, Dict[str, Any]]] = None,
         num_predict: Optional[int] = None,
+        temperature: Optional[float] = None,
     ) -> str:
         payload: Dict[str, Any] = {
             "model": model,
@@ -29,6 +30,8 @@ class OllamaClient:
 
         if format is not None:
             payload["format"] = format
+        if temperature is not None:
+            payload["options"]["temperature"] = temperature
 
         url = f"{self.base_url}/api/generate"
 

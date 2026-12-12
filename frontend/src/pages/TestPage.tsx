@@ -110,35 +110,38 @@ export const TestPage = () => {
     setStorageError(saved ? null : ATTEMPT_STORAGE_SAVE_ERROR);
   }, [attempt, data, answersByTaskId]);
 
-  const handleAnswerValueChange = useCallback((taskId: string, value: string) => {
-    if (lockRef.current) {
-      return;
-    }
-    const prev = answersRef.current;
-    if (prev[taskId] === value) {
-      return;
-    }
-    const nextAnswers = { ...prev, [taskId]: value };
-    answersRef.current = nextAnswers;
-    setAnswersByTaskId(nextAnswers);
+  const handleAnswerValueChange = useCallback(
+    (taskId: string, value: string) => {
+      if (lockRef.current) {
+        return;
+      }
+      const prev = answersRef.current;
+      if (prev[taskId] === value) {
+        return;
+      }
+      const nextAnswers = { ...prev, [taskId]: value };
+      answersRef.current = nextAnswers;
+      setAnswersByTaskId(nextAnswers);
 
-    const current = loadTestAttempt();
-    if (
-      !current ||
-      current.status === "submitting" ||
-      current.status === "interrupted"
-    ) {
-      return;
-    }
-    const nextAttempt: TestAttempt = {
-      ...current,
-      answersByTaskId: nextAnswers,
-      status: current.status === "error" ? "in_progress" : current.status,
-    };
-    const saved = saveTestAttempt(nextAttempt);
-    setAttempt(nextAttempt);
-    setStorageError(saved ? null : ATTEMPT_STORAGE_SAVE_ERROR);
-  }, []);
+      const current = loadTestAttempt();
+      if (
+        !current ||
+        current.status === "submitting" ||
+        current.status === "interrupted"
+      ) {
+        return;
+      }
+      const nextAttempt: TestAttempt = {
+        ...current,
+        answersByTaskId: nextAnswers,
+        status: current.status === "error" ? "in_progress" : current.status,
+      };
+      const saved = saveTestAttempt(nextAttempt);
+      setAttempt(nextAttempt);
+      setStorageError(saved ? null : ATTEMPT_STORAGE_SAVE_ERROR);
+    },
+    [],
+  );
 
   const completedQuestions = tasks.filter((task) =>
     isTaskAnswered(task, answersByTaskId[String(task.id)]),
@@ -228,10 +231,7 @@ export const TestPage = () => {
         <section className="ui-card ui-page-section flex min-h-[calc(100dvh-2rem)] max-w-6xl flex-col justify-center px-4 py-2">
           <div className="w-full">
             <h1 className="ui-page-title mb-4">Тест на уровень</h1>
-            <div
-              className="ui-card-inset bg-(--bg-secondary) p-4"
-              role="note"
-            >
+            <div className="ui-card-inset bg-(--bg-secondary) p-4" role="note">
               <p className="text-base leading-snug font-medium text-(--text-primary)">
                 Вы начинаете тест на уровень. Это не урок: задания не
                 разбираются по ходу. Результаты будут записаны в ваш профиль и

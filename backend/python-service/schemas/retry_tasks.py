@@ -12,6 +12,8 @@ class IncorrectTaskInfo(BaseModel):
     name: TaskText
     topic: ShortText
     task_type: TaskType
+    answer: AnswerText | None = None
+    options: List[str] = Field(default_factory=list)
 
 
 class RetryTopicScore(BaseModel):

@@ -147,6 +147,8 @@ public class LessonResultService {
                         .id(task.getId())
                         .name(task.getName())
                         .topic(topicName)
+                        .answer(task.getAnswer())
+                        .options(task.getOptions() == null ? List.of() : task.getOptions())
                         .taskType(resolveTaskTypeName(task.getTaskTypeId(), taskTypeNames))
                         .build());
             }

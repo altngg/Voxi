@@ -1,172 +1,124 @@
-from guardrails.output_validation import CORRECT_ANSWER_LABEL
+import json
+
 from guardrails.prompt_injection import security_rules, untrusted_field
+from schemas.common import TaskType
+from schemas.retry_tasks import IncorrectTaskInfo
 
 
 def convert_incorrect_task_to_explanation_prompt(
-    task_name: str, task_topic: str, task_type: str, language: str
-):
-    prompt = f"""
-        Write a short teacher comment in Russian about a {language} exercise the learner got wrong.
+    task: IncorrectTaskInfo, language: str
+) -> str:
+    type_rule = {
+        TaskType.MULTIPLE_CHOICE: (
+            "Если есть пропуск, объясни, почему ответ подходит именно в это место. "
+            "Если задан вопрос, объясни смысл ответа. Не придумывай другие варианты."
+        ),
+        TaskType.TRUE_FALSE: (
+            "Объясни, верно ли утверждение и почему. Если оно неверно, "
+            "покажи правильное правило или форму."
+        ),
+        TaskType.GAP_FILLING: (
+            "Объясни, какая подсказка определяет точное слово или форму в пропуске."
+        ),
+    }[task.task_type]
+    if task.answer is not None:
+        key_rule = (
+            "Объясняй ответ из ключа. Верни JSON только с полем explanation."
+        )
+    else:
+        key_rule = (
+            "Ключа нет. Верни также correct_answer: текст для пропуска, сам вариант "
+            "ответа или true/false строчными буквами. Если задание не решить, верни null."
+        )
+    return f"""
+        Ты объясняешь школьнику задание по языку {language}.
         {security_rules()}
-
-        input data:
-        - language: {language}
-        - topic: {task_topic}
-        - task type: {task_type}
-        - exercise: {untrusted_field(task_name, "exercise")}
-
-        You see only the exercise, not the option or word the learner chose.
-        Do not invent their wrong answer and do not mention that you cannot see it.
-        Work out the correct answer from the exercise and the topic "{task_topic}".
-
-        HOW TO WRITE:
-        - Russian only (Cyrillic). {language} is allowed inside the comment only
-          for words taken from the exercise and for grammar terms.
-        - Explain the {language} point. Do not compare it with Russian grammar.
-        - 3 or 4 sentences, one continuous comment, under 500 characters.
-        - Order: what this exercise is about, how the "{task_topic}" rule works
-          here, why the correct form fits this sentence or question.
-        - Link the sentences so the next one follows from the previous one.
-        - Plain words a learner can follow. No greeting, no apology, no "во-первых",
-          no bullet list, no arrows, no "Поэтому X → Y".
-        - Do not open with a label ("Правило:", "Объяснение:", "Ошибка:").
-        - The last sentence is only "{CORRECT_ANSWER_LABEL} <correct_answer>."
-          Nothing after it. The text after the colon is the same as "correct_answer".
-
-        FIELD RULES:
-        - "correct_answer": the answer itself, not a sentence about it.
-        - "explanation": the full Russian comment, including the last sentence.
+        Type: {task.task_type.value}
+        Topic: {task.topic}
+        Exercise: {untrusted_field(task.name, "exercise")}
+        Answer key: {untrusted_field(task.answer, "answer_key")}
+        Options: {untrusted_field(json.dumps(task.options, ensure_ascii=False), "options")}
+        {key_rule}
+        {type_rule}
+        Напиши 1–2 коротких предложения естественным русским языком. Покажи связь
+        между формулировкой и правилом или значением. Уместные английские слова,
+        фразы и термины можно оставить на английском. Не добавляй лишние переводы,
+        другие упражнения или примеры. Не выдумывай ответ ученика.
+        Если не хватает условия или подходит другой ответ, скажи почему:
+        не выдумывай недостающее предложение и не объявляй ключ единственно возможным.
+        В explanation — только разбор, без заголовков и названий полей JSON.
     """
-
-    match task_type:
-        case "MULTIPLE_CHOICE":
-            prompt += f"""
-                THIS EXERCISE:
-                - A question, or a sentence with a blank written as "_".
-                - Several options exist; only one is right. You do not see the options.
-                - Name the form or word that belongs here and why the usual wrong forms
-                  do not fit this sentence.
-                - "correct_answer" is that word or phrase, not the whole sentence.
-
-                GOOD EXAMPLE for "She _ to school yesterday.", topic "Past Simple":
-                    {{"correct_answer": "went", "explanation": "В предложении есть yesterday, поэтому речь о действии, которое уже закончилось. В Past Simple здесь нужна вторая форма глагола, и go меняется на went. Формы go, going и gone относятся к другим временам и в этот пропуск не встают. {CORRECT_ANSWER_LABEL} went."}}
-            """
-        case "TRUE_FALSE":
-            prompt += f"""
-                THIS EXERCISE:
-                - One statement. It is clearly true or clearly false.
-                - Say what the statement claims, then what the "{task_topic}" rule
-                  actually says, then why the statement matches or contradicts it.
-                - "correct_answer" is exactly "true" or "false".
-                - The last sentence uses that same word: "{CORRECT_ANSWER_LABEL} true."
-                  or "{CORRECT_ANSWER_LABEL} false."
-
-                GOOD EXAMPLE for "The article an is used before consonant sounds.", topic "Articles":
-                    {{"correct_answer": "false", "explanation": "Утверждение говорит, что артикль an ставят перед согласным звуком. На самом деле an стоит перед гласным звуком, как в an apple, а перед согласным нужен a. Значит, утверждение неверно. {CORRECT_ANSWER_LABEL} false."}}
-            """
-        case "GAP_FILLING":
-            prompt += f"""
-                THIS EXERCISE:
-                - One sentence with a missing word. The gap is "_",
-                  or the sentence starts with "Complete:".
-                - Explain which word the gap needs and how the "{task_topic}" rule
-                  or the set phrase decides it.
-                - "correct_answer" is only the missing word or short phrase.
-
-                GOOD EXAMPLE for "Complete: To be or _ to be.", topic "Grammar":
-                    {{"correct_answer": "not", "explanation": "Это устойчивая фраза to be or not to be, и пропуск стоит между or и to be. Без not получается другое сочетание, и цитата распадается. В пропуск входит именно отрицание. {CORRECT_ANSWER_LABEL} not."}}
-            """
-        case _:
-            prompt += f"""
-                THIS EXERCISE:
-                - Decide the correct answer from the exercise and the topic.
-                - Show the rule on this exact example, then close with the answer.
-
-                GOOD EXAMPLE:
-                    {{"correct_answer": "went", "explanation": "В предложении есть yesterday, поэтому действие уже закончилось и глагол стоит в Past Simple. От go это форма went. {CORRECT_ANSWER_LABEL} went."}}
-            """
-
-    return prompt
 
 
 def convert_retry_task_to_prompt(
-    task_name: str, task_topic: str, task_type: str, language: str, topic_score: int
-):
-    prompt = f"""
-        Generate a new task to replace the existing one.
+    task_topic: str,
+    task_type: TaskType,
+    language: str,
+    topic_score: int,
+    reference_stem: str | None = None,
+) -> str:
+    vocabulary = task_topic.casefold() == "vocabulary"
+    if vocabulary:
+        skill_rule = {
+            TaskType.MULTIPLE_CHOICE: "Ask a direct question about one meaning, synonym, or antonym.",
+            TaskType.GAP_FILLING: "Use a recognisable idiom or proverb with one word omitted.",
+            TaskType.TRUE_FALSE: "Make a specific claim about a word meaning or word relationship.",
+        }[task_type]
+        skill_rule += " Test meaning or fixed usage, not verb inflection."
+    else:
+        skill_rule = {
+            TaskType.MULTIPLE_CHOICE: (
+                "For a verb-form gap, contrast forms of the same verb and give a tense or "
+                "agreement clue. Never use equivalent short and long forms as separate choices."
+            ),
+            TaskType.GAP_FILLING: "For inflection, give the base word in parentheses at the end.",
+            TaskType.TRUE_FALSE: "For grammar, state a rule or make a claim about a named word form.",
+        }[task_type]
+    format_rules = {
+        TaskType.MULTIPLE_CHOICE: """
+        "name" is either a sentence with one literal underscore (_) or a standalone
+        question ending in ?. Include the full context needed to solve it. If there is a
+        gap, "answer" must replace only _. Supply exactly three distinct wrong strings
+        in "distractors"; never put the answer there. No commas or option labels.
+        Distractors must not fit both the grammar and meaning requested by the stem.
+        """,
+        TaskType.GAP_FILLING: """
+        Write one sentence with a single literal underscore (_), not a line of underscores.
+        Provide an explicit cue for the missing word or form.
+        Reject open-ended stems that accept many different words. "answer" is only
+        the exact missing text, not the completed sentence, and "options" is [].
+        """,
+        TaskType.TRUE_FALSE: """
+        Write one declarative, unambiguous claim about the target language, such as
+        the use of a form or the meaning of a word. Include the relevant quoted form
+        or example when needed. Not a personal event, trivia, or opinion. No blank or
+        question. "answer" is "true" if the claim holds and "false" otherwise.
+        "options" is []. State a checkable language rule or fact about a particular word.
+        """,
+    }[task_type]
+    reference = (
+        f"Related exercise (use its skill, never copy its text): "
+        f"{untrusted_field(reference_stem, 'existing_task')}"
+        if reference_stem
+        else ""
+    )
+    choices_field = "distractors" if task_type == TaskType.MULTIPLE_CHOICE else "options"
+    return f"""
+        Generate one new, self-contained {language} learning exercise.
         {security_rules()}
+        Required topic: {task_topic}
+        Required task_type: {task_type.value}
+        Topic score: {topic_score}. For a low score, use simple vocabulary and explicit clues.
 
-        input data:
-        - language: {language}
-        - existing task: {untrusted_field(task_name, "existing_task")}
-        - new task topic: {task_topic}
-        - new task type: {task_type}
-        - user's score for this topic: {topic_score}
-
-        GENERAL RULES:
-        - The new exercise MUST be different from the original exercise.
-        - The exercise must match the requested topic and exercise type.
-        - The exercise should sound natural and grammatically correct.
-
-        FIELD RULES:
-        - "name" - the actual exercise content, NOT a description or title
-        - "answer" - the correct answer to the exercise
-        - "topic" - must be exactly "{task_topic}"
-        - "task_type" - must be exactly "{task_type}"
-        - "options" - required for all task types
+        Return JSON with one "task" object containing name, answer, {choices_field}, topic,
+        and task_type. Copy the required topic and task_type exactly.
+        "name" is what the learner reads. The app already shows the answering
+        instructions: omit titles, prefixes and generic directions. Use new content.
+        The learner sees the stem and options only, never the answer key. A topic
+        label cannot stand in for missing context. Test the declared language skill.
+        {skill_rule}
+        {format_rules}
+        {reference}
+        Before replying, solve the task as a learner and check the key against
+        the exact stem. Rewrite the stem or choices if the key is not uniquely justified.
     """
-
-    match task_type:
-        case "MULTIPLE_CHOICE":
-            prompt += f"""
-                MORE RULES:
-                - Create a question with EXACTLY 4 answer options in the "options" field
-                - Only ONE option must be correct
-                - The other 3 must be clearly incorrect
-                - The correct option must exactly match the "answer" field
-                
-                GOOD EXAMPLE:
-                    {{
-                    "name": "What is the opposite of 'tiny'?",
-                    "answer": "huge",
-                    "options": ["small", "tiny", "huge", "miniature"],
-                    "topic": "Vocabulary",
-                    "task_type": "MULTIPLE_CHOICE"
-                    }}
-            """
-        case "TRUE_FALSE":
-            prompt += f"""
-                MORE RULES:
-                - Create ONE clear factual statement.
-                - The statement must be obviously true or obviously false.
-                - "answer" must be exactly "true" or "false".
-                - "options" must be an empty array [].
-                
-                GOOD EXAMPLE:
-                    {{
-                    "name": "Water boils at 100 degrees Celsius.",
-                    "answer": "true",
-                    "options": [],
-                    "topic": "Science",
-                    "task_type": "TRUE_FALSE"
-                    }}
-            """
-        case "GAP_FILLING":
-            prompt += f"""
-                MORE RULES:
-                - Create ONE sentence with EXACTLY ONE missing word.
-                - Use EXACTLY ONE underscore character: _
-                - "answer" must contain only the missing word.
-                - "options" must be an empty array [].
-                - The sentence must sound natural.
-                GOOD EXAMPLE:
-                    {{
-                    "name": "She _ to school every day.",
-                    "answer": "goes",
-                    "options": [],
-                    "topic": "Science",
-                    "task_type": "GAP_FILLING"
-                    }}
-            """
-
-    return prompt

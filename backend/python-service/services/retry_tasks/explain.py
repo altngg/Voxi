@@ -1,5 +1,6 @@
 from typing import Optional
 import json
+import re
 
 from fastapi import HTTPException
 
@@ -13,24 +14,40 @@ from guardrails.output_validation import (
     validate_generated_explanation,
 )
 from guardrails.prompt_injection import injection_reason, quote_data
+from schemas.common import TaskType
 from schemas.retry_tasks import IncorrectTaskExplanation, IncorrectTaskInfo
 from services.retry_tasks.prompts import convert_incorrect_task_to_explanation_prompt
 
-_EXPLANATION_NUM_PREDICT = 400
+_EXPLANATION_NUM_PREDICT = 180
+_INSTRUCTION_VERB = re.compile(r"^(?:choose|select|pick|identify|fill|complete|correct|rewrite)\b", re.I)
+_CONTEXT_REFERENCE = re.compile(
+    r"\b(?:the|this|following|above|below)\s+(?:sentence|passage|text|dialogue|example)\b",
+    re.I,
+)
 
 _EXPLANATION_SCHEMA = {
     "type": "object",
     "properties": {
-        "correct_answer": {"type": "string", "minLength": 1, "maxLength": 100},
         "explanation": {
             "type": "string",
             "minLength": 20,
-            "maxLength": 600,
+            "maxLength": 300,
             "pattern": f"^[^{CJK_CHAR_RANGES}]+$",
         },
     },
-    "required": ["correct_answer", "explanation"],
+    "required": ["explanation"],
     "additionalProperties": False,
+}
+
+_UNKEYED_EXPLANATION_SCHEMA = {
+    **_EXPLANATION_SCHEMA,
+    "properties": {
+        **_EXPLANATION_SCHEMA["properties"],
+        "correct_answer": {
+            "anyOf": [{"type": "string", "minLength": 1, "maxLength": 200}, {"type": "null"}]
+        },
+    },
+    "required": ["explanation", "correct_answer"],
 }
 
 _INJECTED_TASK_EXPLANATION = (
@@ -45,7 +62,9 @@ def _explanation_cache_payload(task: IncorrectTaskInfo, language: str) -> dict:
         "name": task.name,
         "topic": task.topic,
         "task_type": task.task_type.value,
-        "explanation_prompt": 2,
+        "answer": task.answer,
+        "options": task.options,
+        "explanation_prompt": 5,
     }
 
 
@@ -67,6 +86,14 @@ async def generate_validated_explanation(
         return IncorrectTaskExplanation(
             incorrect_task_id=task.id, explanation=_INJECTED_TASK_EXPLANATION
         )
+    if _has_missing_referenced_context(task):
+        explanation = (
+            "В условии есть только инструкция, но нет текста, на который она ссылается. "
+            "Поэтому из условия нельзя определить ответ."
+        )
+        return validate_generated_explanation(
+            {"explanation": explanation, "correct_answer": None}, task
+        )
 
     return await get_or_fill(
         "explanation",
@@ -74,6 +101,17 @@ async def generate_validated_explanation(
         parse=lambda raw: _parse_explanation(raw, task.id),
         compute=lambda: _generate_validated_explanation_uncached(task, language),
         dump=lambda result: {"explanation": result.explanation},
+    )
+
+
+def _has_missing_referenced_context(task: IncorrectTaskInfo) -> bool:
+    stem = task.name
+    return (
+        task.task_type == TaskType.MULTIPLE_CHOICE
+        and bool(_INSTRUCTION_VERB.search(stem) and _CONTEXT_REFERENCE.search(stem))
+        and not any(mark in stem for mark in "_:'\"‘’“”\r\n")
+        and not re.search(r"[.!?]\s+\S", stem)
+        and not any(re.search(r"\s", option.strip()) for option in task.options)
     )
 
 
@@ -113,22 +151,23 @@ async def generate_explanation(
     language: str,
     previous_error: Optional[str] = None,
 ) -> str:
-    prompt = convert_incorrect_task_to_explanation_prompt(
-        task.name, task.topic, task.task_type.value, language
-    )
+    prompt = convert_incorrect_task_to_explanation_prompt(task, language)
+    schema = _EXPLANATION_SCHEMA if task.answer is not None else _UNKEYED_EXPLANATION_SCHEMA
     if previous_error:
         prompt += f"""
 
         The previous result failed these checks:
         {quote_data(previous_error, "validation_error")}
+        Rewrite the explanation to pass the checks. Keep it tied to the exercise.
         """
 
     try:
         async with OllamaClient() as client:
             raw_response = await client.generate(
                 prompt,
-                format=_EXPLANATION_SCHEMA,
+                format=schema,
                 num_predict=_EXPLANATION_NUM_PREDICT,
+                temperature=0.25,
             )
     except Exception as e:
         print(f"Error details: {type(e).__name__}: {str(e)}")
