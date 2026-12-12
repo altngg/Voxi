@@ -47,6 +47,10 @@ dependencies {
 
 	//dev
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
+
+	//dict
+	implementation 'net.sf.extjwnl:extjwnl:2.0.5'
+	runtimeOnly 'net.sf.extjwnl:extjwnl-data-wn31:1.2'
 }
 
 tasks.named('test') {

@@ -21,6 +21,9 @@ import com.example.java_service.dto.response.DictionaryEntryResponse;
 import com.example.java_service.entity.User;
 import com.example.java_service.repository.UserRepository;
 import com.example.java_service.service.DictionaryEntryService;
+import com.example.java_service.dto.request.DictionaryLookupRequest;
+import com.example.java_service.dto.response.DictionaryLookupResponse;
+import com.example.java_service.service.DictionaryLookupService;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +37,17 @@ public class DictionaryEntryController {
 
     private final DictionaryEntryService dictionaryEntryService;
     private final UserRepository userRepository;
+    private final DictionaryLookupService dictionaryLookupService;
+
+    @PostMapping("/lookup")
+    public ResponseEntity<DictionaryLookupResponse> lookupWord(
+            @Valid @RequestBody DictionaryLookupRequest request) {
+
+        DictionaryLookupResponse response =
+                dictionaryLookupService.lookup(request.getWord());
+
+        return ResponseEntity.ok(response);
+    }
 
     @PostMapping
     public ResponseEntity<DictionaryEntryResponse> createEntry(
